@@ -1,0 +1,339 @@
+# Document Question Answering System using Batched Gemini API Calls
+
+## Overview
+
+This project implements a **Retrieval-Augmented Generation (RAG)** based **Document Question Answering system** using **Google Gemini** with **batched API calls**. Users can upload documents, ask natural language questions, and receive grounded answers along with source references, session history, token usage, and PDF exports.
+
+The system is fully **containerized using Docker Compose**, exposes a **FastAPI backend**, and provides a **Streamlit UI** for interaction. It supports **real Gemini API integration** with a **safe mock fallback** for development or API failure scenarios.
+
+This project was built focusing on API integration, backend architecture, batching strategies, conversational memory, and production-ready deployment.
+
+---
+
+## Features
+
+* Upload documents (`.pdf`, `.txt`, `.docx`)
+* Asynchronous document processing and chunking
+* Retrieval-Augmented Generation (RAG)
+* Batched Gemini API calls for cost-efficient inference
+* Session-based conversational memory
+* Source chunk attribution for every answer
+* Gemini token usage tracking
+* Export conversation history as PDF
+* Streamlit web UI
+* Fully Dockerized setup
+* Environment-based configuration with `.env.example`
+
+---
+
+## Tech Stack
+
+**Backend**
+
+* Python
+* FastAPI
+* Google Gemini API (`google-genai`)
+* PyPDF2
+* python-docx
+* ReportLab (PDF export)
+
+**Frontend**
+
+* Streamlit
+
+**Infrastructure**
+
+* Docker
+* Docker Compose
+
+---
+
+## Architecture
+
+```
+document-qa-gemini-batched/
+├── backend/
+│   ├── app/
+│   │   ├── routes/
+│   │   ├── utils/
+│   │   ├── gemini_client.py
+│   │   ├── main.py
+│   │   └── config.py
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── app.py
+│   ├── Dockerfile
+│   └── requirements.txt
+├── docker-compose.yml
+├── .env.example
+├── README.md
+└── tests/ (optional)
+```
+
+---
+
+## Environment Variables
+
+### `.env.example` (committed to Git)
+
+```env
+# Google Gemini API Key
+GEMINI_API_KEY=your_gemini_api_key_here
+
+# Enable real Gemini calls (true/false)
+USE_REAL_GEMINI=false
+
+# Backend API port
+API_PORT=8000
+
+# Frontend UI port
+UI_PORT=8501
+```
+
+> `.env` is **not committed** to Git and must be created locally.
+
+---
+
+## Running the Application (Docker)
+
+### Prerequisites
+
+* Docker
+* Docker Compose
+
+### Start the system
+
+```bash
+docker-compose up --build
+```
+
+### Verify services
+
+* Backend API: `http://localhost:8000`
+* Frontend UI: `http://localhost:8501`
+* API Health Check: `GET /health`
+
+---
+
+## Backend API Endpoints
+
+### Health Check
+
+```
+GET /health
+```
+
+Response:
+
+```json
+{ "status": "ok" }
+```
+
+---
+
+### Upload Document
+
+```
+POST /upload
+```
+
+* Accepts: `.pdf`, `.txt`, `.docx`
+* Multipart form field: `file`
+
+Response:
+
+```json
+{
+  "document_id": "string",
+  "filename": "string",
+  "message": "Document accepted for processing."
+}
+```
+
+---
+
+### Document Processing Status
+
+```
+GET /documents/{document_id}/status
+```
+
+Response:
+
+```json
+{
+  "document_id": "string",
+  "status": "processing | completed | failed"
+}
+```
+
+---
+
+### Retrieve Document Chunks
+
+```
+GET /documents/{document_id}/chunks
+```
+
+Response:
+
+```json
+{
+  "document_id": "string",
+  "chunks": [
+    { "chunk_id": 0, "text": "string" }
+  ]
+}
+```
+
+---
+
+### Ask Question (Batched Gemini)
+
+```
+POST /ask
+```
+
+Request:
+
+```json
+{
+  "session_id": "string",
+  "document_ids": ["string"],
+  "question": "string"
+}
+```
+
+Response:
+
+```json
+{
+  "answer": "string",
+  "session_id": "string",
+  "source_chunks": [
+    {
+      "document_id": "string",
+      "chunk_id": 0,
+      "text": "string"
+    }
+  ],
+  "batch_size": 1,
+  "tokens_used": {
+    "prompt_tokens": 123,
+    "candidates_tokens": 456,
+    "total_tokens": 579
+  }
+}
+```
+
+---
+
+### Get Session History
+
+```
+GET /session/{session_id}
+```
+
+Response:
+
+```json
+{
+  "session_id": "string",
+  "history": [
+    { "role": "user", "content": "string" },
+    { "role": "assistant", "content": "string" }
+  ]
+}
+```
+
+---
+
+### Export Session as PDF
+
+```
+GET /session/{session_id}/export
+```
+
+Response:
+
+* `Content-Type: application/pdf`
+* Downloadable PDF containing full conversation
+
+---
+
+## Gemini Integration Strategy
+
+* Uses **batched prompts** combining:
+
+  * Retrieved document chunks
+  * User question
+* Supports **real Gemini API** via `USE_REAL_GEMINI=true`
+* Automatic **mock fallback** when:
+
+  * API key is missing
+  * API fails
+  * `USE_REAL_GEMINI=false`
+
+**Model used**
+
+```python
+model = "gemini-3-flash-preview"
+```
+
+This ensures:
+
+* Reliability during demos
+* Cost control
+* Smooth automated evaluation
+
+---
+
+## Frontend (Streamlit)
+
+The UI allows users to:
+
+* Upload documents
+* Ask questions in chat format
+* View answers with sources
+* Track token usage
+* Download session PDFs
+
+---
+
+## Testing Flow (Manual)
+
+```bash
+# Health
+curl http://localhost:8000/health
+
+# Upload document
+curl -X POST -F "file=@sample.pdf" http://localhost:8000/upload
+
+# Check status
+curl http://localhost:8000/documents/{document_id}/status
+
+# Ask question
+curl -X POST http://localhost:8000/ask \
+  -H "Content-Type: application/json" \
+  -d '{ "document_ids": ["id"], "question": "Your question" }'
+
+# Export PDF
+curl -o session.pdf http://localhost:8000/session/{session_id}/export
+```
+
+---
+
+## Security Notes
+
+* No secrets committed to Git
+* API keys loaded via environment variables
+* `.env.example` documents required configuration only
+
+---
+
+## Author
+
+**Naga Siva Devi Charmi Manasa Tadi**
+
+---

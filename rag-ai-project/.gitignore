@@ -1,0 +1,33 @@
+# Env
+.env
+backend/.env
+
+# Streamlit
+.streamlit/
+
+# PDFs
+*.pdf
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+
+# Test artifacts
+.pytest_cache/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker
+*.log
+
+
+# IDE
+.vscode/
+.idea/
