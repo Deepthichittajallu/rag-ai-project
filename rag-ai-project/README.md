@@ -220,7 +220,7 @@ Test coverage includes:
 
 ## Author
 
-**Manasa Tadi**
+**Deepthi Chittajallu**
 
 ---
 
